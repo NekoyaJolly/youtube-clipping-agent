@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "phase5c": {
+    "temperature": 0.2,
+    "max_retries": 2,
+    "max_frames": 4,
+    "min_candidates": 3,
+    "max_hook_chars": 14
+  }
+}

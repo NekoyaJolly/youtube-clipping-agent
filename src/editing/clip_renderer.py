@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 from datetime import datetime, timezone
@@ -81,9 +82,26 @@ def _run_ffmpeg_cut(
         raise RuntimeError(f"ffmpeg cut failed: {proc.stderr[-500:]}")
 
 
+def _resolve_drawtext_font() -> str:
+    windows_font_dir = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+    candidates = [
+        windows_font_dir / "arial.ttf",
+        windows_font_dir / "meiryo.ttc",
+        windows_font_dir / "msgothic.ttc",
+    ]
+    for path in candidates:
+        if path.exists():
+            return str(path)
+    raise RuntimeError("No usable font file was found for ffmpeg drawtext.")
+
+
 def _add_intro_text(input_video: str, output_video: str, text: str) -> None:
+    font_path = _resolve_drawtext_font()
+    escaped_font_path = font_path.replace("\\", "/").replace(":", "\\:")
     drawtext = (
-        "drawtext=text='"
+        "drawtext=fontfile='"
+        + escaped_font_path
+        + "':text='"
         + text.replace(":", "\\:").replace("'", "\\'")
         + "':x=(w-text_w)/2:y=50:fontsize=40:fontcolor=white:borderw=2"
     )

@@ -9,6 +9,10 @@ YouTube切り抜き動画自動制作システムの実装プロジェクトで�
 - Phase 2: 字幕取得/文字起こし/無音抽出（CLI実装）
 - Phase 3: 切り抜き候補抽出（CLI実装）
 - Phase 4: 切り抜き動画編集（CLI実装）
+- Phase 5A: AIによる切り抜き候補再ランキング（CLI実装）
+- Phase 5B: タイトル候補生成 + ルール検証（CLI実装）
+- Phase 5C: サムネ候補生成（CLI実装）
+- Phase 6: GUIレビュー結果保存（JSON）
 
 ## ディレクトリ構成
 - `docs/`: 要件定義・運用フロー文書
@@ -63,6 +67,7 @@ YouTube切り抜き動画自動制作システムの実装プロジェクトで�
 
 - APIキー未設定時
   - エラー内容を `outputs/video_candidates.json` に保存し、処理を終了します。
+  - `.env` がある場合は自動で読み込みます（`YOUTUBE_API_KEY=...`）。
 
 ## Phase 2 実行方法（CLI）
 - 実装ファイル
@@ -144,8 +149,65 @@ YouTube切り抜き動画自動制作システムの実装プロジェクトで�
   - `python src/gui/simple_gui.py`
 - できること
   - Phase1: 検索指示（`mode` と `input`）をGUIから実行
+  - 統合CLI: 検索指示から Phase1〜5C の一気通し実行
   - Phase4: 動画編集をGUIから実行
+  - Phase6: 生成済み候補を読み込み、採用結果をJSON保存
   - 下部の「進捗ログ」に実行中ログを動的表示（Phase4はクリップごとのステップ表示）
 - 補足
   - GUIは内部で既存CLIを呼び出す薄いラッパーです。
   - 既存の `outputs/*.json` / `outputs/rendered/*` をそのまま利用します。
+  - 一気通し実行では `mode` / `input` / `limit` / `language` / `max-clips` を使って `src/pipeline/run_pipeline.py` を起動します。
+
+## 統合CLI（Phase1〜5C 一気通し）
+- 実装ファイル
+  - `src/pipeline/run_pipeline.py`
+  - `src/pipeline/artifact_manager.py`
+  - `src/pipeline/state_manager.py`
+  - `src/acquisition/video_selector.py`
+  - `src/acquisition/asset_downloader.py`
+  - `configs/pipeline_rules.yaml`
+
+- 前提条件
+  - `YOUTUBE_API_KEY` が `.env` または環境変数に設定されていること
+  - `GEMINI_API_KEY` が `.env` または環境変数に設定されていること
+  - `ffmpeg` が `PATH` 上で実行可能であること
+  - 動画取得のため `yt-dlp` が利用可能であること
+    - 例: `pip install yt-dlp`
+  - 統合CLIは `yt-dlp` の更新を 24 時間に 1 回だけ自動で試行します。失敗時は現行版で続行します。
+
+- 実行例（キーワード）
+  - `python src/pipeline/run_pipeline.py --mode keyword --query "AI ニュース"`
+
+- 実行例（URL）
+  - `python src/pipeline/run_pipeline.py --mode url --url "https://www.youtube.com/watch?v=VIDEO_ID"`
+
+- 実行例（Phase5A〜5Cを含める）
+  - `python src/pipeline/run_pipeline.py --mode keyword --query "AI ニュース" --metadata-rules configs/metadata_rules.yaml --thumbnail-rules configs/thumbnail_rules.yaml`
+
+- 選択ルールの例
+  - 先頭1件: `--select top1`
+  - インデックス指定: `--select index --select-index 2`
+  - `video_id` 指定: `--select-video-id VIDEO_ID`
+
+- 主な出力先
+  - `outputs/jobs/<job_id>/candidate_videos.json`
+  - `outputs/jobs/<job_id>/selected_video.json`
+  - `outputs/jobs/<job_id>/source/`
+  - `outputs/jobs/<job_id>/preprocess/transcript.json`
+  - `outputs/jobs/<job_id>/clipping/clip_candidates.json`
+  - `outputs/jobs/<job_id>/rendered/`
+  - `outputs/jobs/<job_id>/metadata/ranked_clip_candidates.json`
+  - `outputs/jobs/<job_id>/metadata/ai_clip_evaluation.json`
+  - `outputs/jobs/<job_id>/metadata/title_candidates.json`
+  - `outputs/jobs/<job_id>/metadata/thumbnail_candidates.json`
+  - `outputs/jobs/<job_id>/review/review_result.json`
+  - `outputs/jobs/<job_id>/review/selected_title.json`
+  - `outputs/jobs/<job_id>/review/selected_thumbnail.json`
+  - `outputs/jobs/<job_id>/pipeline_state.json`
+  - `outputs/jobs/<job_id>/pipeline.log`
+
+- 失敗時の確認ポイント
+  - `pipeline_state.json` の `current_step` / `error_step` / `error_message`
+  - `pipeline.log` の各 Phase の標準出力・標準エラー
+  - `selected_video.json` の `source_url` と `local_video_path`
+  - 統合CLIは `yt-dlp` で字幕取得できる場合、それを優先して `transcript.json` を生成します。

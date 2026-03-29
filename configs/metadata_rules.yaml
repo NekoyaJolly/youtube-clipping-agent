@@ -1,0 +1,39 @@
+{
+  "version": "1.0.0",
+  "phase5a": {
+    "temperature": 0.2,
+    "max_retries": 2,
+    "max_candidates_for_ai": 10,
+    "scoring": {
+      "rule_score_weight": 0.35,
+      "ai_score_weight": 0.65
+    },
+    "dimension_weights": {
+      "hook": 0.2,
+      "completeness": 0.2,
+      "emotion": 0.15,
+      "density": 0.15,
+      "title_fit": 0.15,
+      "thumbnail_fit": 0.15
+    }
+  },
+  "phase5b": {
+    "temperature": 0.3,
+    "max_retries": 2,
+    "min_candidates": 3,
+    "max_chars": 45,
+    "styles": [
+      "説明型",
+      "強調型",
+      "問いかけ型",
+      "要点先出し型"
+    ],
+    "prohibited_words": [
+      "絶対儲かる",
+      "100%保証",
+      "違法",
+      "差別",
+      "暴力扇動"
+    ]
+  }
+}

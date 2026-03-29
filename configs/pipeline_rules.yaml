@@ -1,0 +1,19 @@
+{
+  "version": "1.0.0",
+  "selection": {
+    "strategy": "top1",
+    "index": 0,
+    "video_id": ""
+  },
+  "pipeline": {
+    "search_limit": 5,
+    "language": "ja",
+    "whisper_model": "base",
+    "max_clips": 1
+  },
+  "metadata": {
+    "enabled": true,
+    "text_model": "gemini-2.0-flash",
+    "vision_model": "gemini-2.0-flash"
+  }
+}

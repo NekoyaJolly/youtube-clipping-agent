@@ -1,0 +1,319 @@
+# 4-1. Phase 1〜4 を一気通しで動かすための追補指示書
+
+## 4-1-1. 目的
+
+本追補指示書の目的は、既存の Phase 1〜4 実装を**単体実装の寄せ集め**ではなく、**検索 → 選択 → 素材取得 → 前処理 → 切り抜き候補抽出 → 編集**までを一気通しで実行できる統合パイプラインへ接続することである。
+
+本追補は、特に次の問題を解決するために用いる。
+
+* 検索はできるが編集時にローカル動画の手動指定を要求される
+* 候補動画メタデータと実際の素材ファイルが接続されていない
+* 前処理と編集が、検索結果から自動的に起動されない
+
+---
+
+## 4-1-2. 現状の問題整理
+
+Phase 1〜4 を個別に実装すると、次のような状態になりやすい。
+
+* Phase 1 は動画候補JSONを出力するだけ
+* Phase 2 はローカル動画ファイルの存在を前提にする
+* Phase 3 は transcript.json の存在を前提にする
+* Phase 4 は元動画ファイルのパス指定を前提にする
+
+この状態では、個別テストは可能だが、実運用で想定する一気通しの作業フローにはならない。
+
+したがって、Phase 1 と Phase 2 の間に**素材取得・保存・受け渡しの統合処理**を追加し、さらに Phase 1〜4 全体を統括する**オーケストレーター**を実装する必要がある。
+
+---
+
+## 4-1-3. 追補対象スコープ
+
+### スコープ
+
+* 検索結果から対象動画を選択する処理
+* 選択動画をローカル素材として取得する処理
+* 素材保存先のルール決定
+* 後続Phaseへのパス受け渡し
+* 統合実行CLIの実装
+* 中間成果物の一元管理
+* エラー時の停止位置明示
+
+### 非スコープ
+
+* タイトル / 概要生成の高度化
+* レビューUIの改善
+* 公開後アナリティクス分析
+* 自動公開
+
+---
+
+## 4-1-4. 追加で必要な実装要素
+
+### A. 動画選択処理
+
+検索結果からどの動画を処理対象にするか決める仕組みが必要である。
+
+最低限、以下のいずれかに対応する。
+
+* 先頭1件を自動採用
+* スコア上位1件を採用
+* `video_id` 指定で選択
+* CLI引数でインデックス指定
+
+### B. 動画素材取得処理
+
+選択した動画URLまたは video_id から、後続処理で使えるローカル素材を取得する処理が必要である。
+
+この処理は少なくとも以下を行う。
+
+* 対象動画URLの解決
+* 作業ディレクトリ作成
+* 動画または音声素材の保存
+* 保存パスをメタデータに記録
+* 取得失敗時の例外処理
+
+### C. 中間成果物管理
+
+一気通し処理では、中間成果物を同一ジョブ配下で管理する必要がある。
+
+最低限、以下を job 単位で保存する。
+
+* candidate_videos.json
+* selected_video.json
+* source_video.*
+* transcript.json
+* silence_segments.json
+* clip_candidates.json
+* rendered_clip.mp4
+* pipeline_state.json
+* pipeline.log
+
+### D. オーケストレーター
+
+Phase 1〜4 を順番に実行し、入力と出力を受け渡す統合実行モジュールが必要である。
+
+---
+
+## 4-1-5. 推奨ディレクトリ責務
+
+以下の責務分割を推奨する。
+
+```text
+src/
+  acquisition/
+    youtube_search.py
+    youtube_fetcher.py
+    video_selector.py
+    asset_downloader.py
+  preprocess/
+    transcript_loader.py
+    audio_transcriber.py
+    silence_detector.py
+  clipping/
+    candidate_generator.py
+    scorer.py
+  editing/
+    clip_renderer.py
+    subtitle_burner.py
+  pipeline/
+    run_pipeline.py
+    state_manager.py
+    artifact_manager.py
+
+outputs/
+  jobs/
+    <job_id>/
+      candidate_videos.json
+      selected_video.json
+      source/
+      preprocess/
+      clipping/
+      rendered/
+      pipeline_state.json
+      pipeline.log
+```
+
+---
+
+## 4-1-6. 追加で定義すべきデータ受け渡し
+
+### selected_video.json
+
+検索結果から採用した動画を、後続で利用するために明示的に保存する。
+
+推奨項目は以下。
+
+* job_id
+* video_id
+* title
+* channel_title
+* published_at
+* source_url
+* local_video_path
+* local_audio_path
+* selection_reason
+* selected_at
+
+### pipeline_state.json
+
+どこまで処理が進んだかを保存する。
+
+推奨項目は以下。
+
+* job_id
+* current_step
+* status
+* started_at
+* updated_at
+* error_step
+* error_message
+* artifacts
+
+---
+
+## 4-1-7. 統合実行フロー
+
+一気通しの標準フローは以下とする。
+
+1. 入力を受け取る
+2. YouTube検索またはURL正規化を行う
+3. 候補動画一覧を保存する
+4. 選択ルールに基づいて対象動画を1件選ぶ
+5. 選択動画をローカル素材として保存する
+6. 字幕取得または音声文字起こしを行う
+7. 無音区間を抽出する
+8. 切り抜き候補区間を抽出する
+9. 上位候補または指定候補をレンダリングする
+10. 完成動画とログを保存する
+
+---
+
+## 4-1-8. 完了条件の再定義
+
+Phase 1〜4 が統合完了と見なせる条件を以下に再定義する。
+
+* キーワード指定で候補動画一覧を取得できる
+* 候補から処理対象1件を自動または明示指定で選べる
+* 選んだ動画をローカル素材として保存できる
+* 保存した素材から transcript.json を生成できる
+* transcript.json から clip_candidates.json を生成できる
+* 候補区間から切り抜き動画を1本以上生成できる
+* すべての成果物が job 単位ディレクトリに保存される
+* 失敗時にどの段階で止まったか記録される
+
+---
+
+## 4-1-9. AIエージェントへの追補実装指示
+
+以下は AI エージェントへそのまま渡すための追補指示である。
+
+### 指示書名
+
+Phase 1〜4 統合パイプライン実装追補指示
+
+### 目的
+
+既存の Phase 1〜4 実装を統合し、**キーワード検索またはURL入力から、切り抜き動画生成までを一気通しで実行できる CLI パイプライン**を実装すること。
+
+### 今回実装してほしい範囲
+
+* 検索結果から対象動画を選択する処理
+* 選択動画をローカル素材として保存する処理
+* 中間成果物を job 単位で保存する処理
+* Phase 1〜4 を順番に実行する統合オーケストレーター
+* パイプライン状態管理
+* エラーハンドリングとログ出力
+
+### 実装しない範囲
+
+* タイトル / 概要生成
+* 人間レビュー画面
+* 公開処理
+* アナリティクス分析
+
+### 前提
+
+* Phase 1〜4 の基本モジュールはすでに存在している前提でよい
+* ただし不足している場合は最低限のスタブまたは補完実装を行ってよい
+* ローカル動画手動指定を前提にせず、検索結果またはURLから自動取得する構成に変更すること
+
+### 必須要件
+
+1. 統合CLIを実装すること
+2. 入力形式として少なくとも以下を受け付けること
+
+   * `--mode keyword --query "..."`
+   * `--mode url --url "..."`
+3. キーワード検索時は候補一覧を取得し、選択ルールに従って対象を1件決定すること
+4. 選択対象動画をローカルに保存し、その保存先を後続処理に受け渡すこと
+5. 各処理の成果物を `outputs/jobs/<job_id>/` 配下に保存すること
+6. `pipeline_state.json` を更新しながら実行すること
+7. エラー時は `pipeline.log` と `pipeline_state.json` に原因を記録すること
+8. 最終的にレンダリング済み切り抜き動画を出力すること
+
+### 推奨実装ファイル
+
+* `src/acquisition/video_selector.py`
+* `src/acquisition/asset_downloader.py`
+* `src/pipeline/artifact_manager.py`
+* `src/pipeline/state_manager.py`
+* `src/pipeline/run_pipeline.py`
+* `configs/pipeline_rules.yaml`
+
+### CLI仕様例
+
+```bash
+# 実行場所: プロジェクトルート
+python -m src.pipeline.run_pipeline --mode keyword --query "猫 ブリーダー 対談" --select top1
+
+# 実行場所: プロジェクトルート
+python -m src.pipeline.run_pipeline --mode url --url "https://www.youtube.com/watch?v=XXXXXXXXXXX"
+```
+
+### 出力例
+
+* `outputs/jobs/<job_id>/candidate_videos.json`
+* `outputs/jobs/<job_id>/selected_video.json`
+* `outputs/jobs/<job_id>/source/source_video.mp4`
+* `outputs/jobs/<job_id>/preprocess/transcript.json`
+* `outputs/jobs/<job_id>/preprocess/silence_segments.json`
+* `outputs/jobs/<job_id>/clipping/clip_candidates.json`
+* `outputs/jobs/<job_id>/rendered/clip_001.mp4`
+* `outputs/jobs/<job_id>/pipeline_state.json`
+* `outputs/jobs/<job_id>/pipeline.log`
+
+### 受け入れ条件
+
+以下がすべて満たされたら完了とする。
+
+* URL指定で一気通し実行できる
+* キーワード指定で候補取得から一気通し実行できる
+* ローカル動画手動指定なしでレンダリングまで到達できる
+* エラー時に失敗ステップが追跡できる
+* 各成果物が job 単位で整理保存される
+
+---
+
+## 4-1-10. 補足
+
+ローカル動画指定は、編集処理や前処理の単体テスト用途としては残してよい。
+ただし、統合CLIの標準動作ではローカル動画手動指定を必須にしないこと。
+
+---
+
+# 5. 補足方針
+
+* 実装初期はキーワード検索よりもURL直指定を優先して検証してもよい
+* 最初から高精度なAI判断を求めず、まずはルールベースで成立させる
+* ルールの変更点は必ず設定ファイルまたはドラフトとして分離する
+* 本番公開処理は別途明示的に設計するまで実装しない
+
+---
+
+# 6. この文書の使い方
+
+* システム全体の方向性を確認したい場合は「1. 全体像」を読む
+* 個別実装をAIエージェントへ渡す場合は対象Phaseのみを抜粋して渡す
+* 運用ルールを確認したい場合は「3. AIエージェントへ渡す際の運用ルール」を読む
+* MVP構築順を確認したい場合は「4. 最小実装順」を読む

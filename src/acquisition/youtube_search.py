@@ -27,6 +27,20 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
         json.dump(payload, f, ensure_ascii=False, indent=2)
 
 
+def _load_dotenv(dotenv_path: Path = Path(".env")) -> None:
+    if not dotenv_path.exists():
+        return
+    for raw_line in dotenv_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("'").strip('"')
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="YouTube動画候補取得CLI (keyword/channel/url)"
@@ -58,6 +72,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> int:
+    _load_dotenv()
     args = parse_args()
     rules_path = Path(args.rules)
     output_path = Path(args.output)
