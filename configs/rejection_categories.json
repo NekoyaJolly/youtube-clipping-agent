@@ -1,0 +1,91 @@
+{
+  "version": "1.0.0",
+  "last_updated": "2026-03-29",
+  "categories": [
+    {
+      "id": "rights",
+      "label": "権利・利用許諾",
+      "severity_default": "critical",
+      "description": "著作権や再利用可否、証跡不足に関する差し戻し",
+      "mapped_phases": ["phase0", "phase1", "phase6"],
+      "examples": [
+        "利用許諾の確認が取れていない",
+        "クレジット条件を満たしていない"
+      ]
+    },
+    {
+      "id": "search",
+      "label": "検索・取得",
+      "severity_default": "major",
+      "description": "候補動画取得の網羅性や除外条件適用不備",
+      "mapped_phases": ["phase1"],
+      "examples": [
+        "対象チャンネル外の動画が混在",
+        "除外条件が反映されていない"
+      ]
+    },
+    {
+      "id": "preprocess",
+      "label": "字幕・音声前処理",
+      "severity_default": "major",
+      "description": "字幕整形や文字起こし品質、時刻整合性の問題",
+      "mapped_phases": ["phase2"],
+      "examples": [
+        "字幕の開始終了時刻がずれている",
+        "文字起こし精度が低く内容が欠落"
+      ]
+    },
+    {
+      "id": "clipping",
+      "label": "候補抽出",
+      "severity_default": "major",
+      "description": "切り抜き区間選定ロジックやスコア説明の不備",
+      "mapped_phases": ["phase3"],
+      "examples": [
+        "文脈が途切れる区間を採用",
+        "採用理由がルールと一致しない"
+      ]
+    },
+    {
+      "id": "editing",
+      "label": "編集品質",
+      "severity_default": "major",
+      "description": "切り出し、字幕焼き込み、アスペクト処理の品質問題",
+      "mapped_phases": ["phase4"],
+      "examples": [
+        "字幕が画面外にはみ出す",
+        "冒頭テロップが内容と一致しない"
+      ]
+    },
+    {
+      "id": "metadata",
+      "label": "タイトル・概要",
+      "severity_default": "major",
+      "description": "タイトル/概要の誤認誘導、禁止表現、文脈不一致",
+      "mapped_phases": ["phase5"],
+      "examples": [
+        "煽り表現が強く誤認を招く",
+        "元動画と関係ない説明文になっている"
+      ]
+    },
+    {
+      "id": "compliance",
+      "label": "コンプライアンス",
+      "severity_default": "critical",
+      "description": "規約違反、法令違反、倫理基準違反",
+      "mapped_phases": ["phase0", "phase6", "phase7"],
+      "examples": [
+        "個人情報がマスクされていない",
+        "差別的表現が含まれる"
+      ]
+    }
+  ],
+  "required_on_reject": {
+    "fields": ["category_id", "comment", "related_phase"],
+    "min_comment_length": 10
+  },
+  "normalization": {
+    "keep_original_comment": true,
+    "store_normalized_comment": true
+  }
+}

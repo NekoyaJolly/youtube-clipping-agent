@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "render": {
+    "aspect_ratio": "16:9",
+    "burn_subtitle": false,
+    "add_intro_text": true,
+    "intro_text": "切り抜きハイライト"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "candidate": {
+    "min_seconds": 20,
+    "max_seconds": 70,
+    "min_text_length": 20
+  },
+  "score": {
+    "max_silence_ratio": 0.25,
+    "emphasis_keywords": ["結論", "要点", "ポイント", "重要", "速報"]
+  }
+}

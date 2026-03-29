@@ -1,0 +1,63 @@
+version: "1.0.0"
+last_updated: "2026-03-29"
+owner: "content-ops"
+
+policy:
+  platform: "youtube"
+  human_approval_required: true
+  auto_publish_enabled: false
+
+rights_check:
+  required: true
+  required_evidence_fields:
+    - source_url
+    - license_type
+    - reuse_permission
+    - evidence_reference
+  allowed_license_types:
+    - explicit_permission
+    - contracted_use
+    - creative_commons
+  deny_if_missing_evidence: true
+
+prohibited_conditions:
+  hard_block:
+    - rights_unverified
+    - personal_information_exposure
+    - hate_or_harassment
+    - illegal_activity_promotion
+    - dangerous_misinformation
+  expression_rules:
+    disallow_overclaim_without_evidence: true
+    disallow_context_distortion: true
+
+exclusion_rules:
+  source:
+    blocked_channel_ids: []
+    blocked_video_ids: []
+    blocked_keywords: []
+  quality:
+    min_transcript_confidence: 0.6
+    max_silence_ratio: 0.35
+    min_duration_seconds: 20
+    max_duration_seconds: 3600
+  runtime:
+    skip_on_missing_core_metadata: true
+    skip_on_corrupted_media: true
+
+review:
+  statuses:
+    - pending_review
+    - approved
+    - rejected
+    - on_hold
+  mandatory_comment_on_reject: true
+  mandatory_rights_evidence_on_approve: true
+  required_audit_fields:
+    - reviewer_id
+    - reviewed_at
+    - decision_reason
+
+extension:
+  allow_unknown_keys: true
+  notes: "将来のルール追加時は本ファイルへの追記を優先し、コード分岐での例外処理を避ける。"

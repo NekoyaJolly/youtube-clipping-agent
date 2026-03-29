@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "source": {
+    "video_id": "dQw4w9WgXcQ",
+    "video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "media_path": "",
+    "language": "ja"
+  },
+  "count": 0,
+  "segments": [],
+  "errors": [
+    "no_caption_and_no_media: YouTube字幕が取得できず、media-pathも未指定です。"
+  ]
+}

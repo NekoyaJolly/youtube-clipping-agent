@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "exclude": {
+    "video_ids": [],
+    "channel_titles": [],
+    "keywords": ["転載禁止", "リーク"]
+  },
+  "constraints": {
+    "min_duration_seconds": 30,
+    "max_duration_seconds": 7200
+  }
+}

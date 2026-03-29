@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0.0",
+  "error": "YouTube API key is missing. Set --api-key or YOUTUBE_API_KEY.",
+  "input": {
+    "mode": "url",
+    "value": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+  },
+  "count": 0,
+  "videos": []
+}
