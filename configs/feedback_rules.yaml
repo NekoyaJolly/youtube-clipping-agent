@@ -1,0 +1,43 @@
+{
+  "version": "1.0.0",
+  "phase7": {
+    "include_statuses": [
+      "approved",
+      "rejected",
+      "on_hold"
+    ],
+    "default_stage": "other",
+    "default_category": "other",
+    "severity_by_status": {
+      "rejected": "high",
+      "on_hold": "medium",
+      "approved": "low"
+    }
+  },
+  "classification": {
+    "stage_keywords": {
+      "search": ["検索", "キーワード", "候補動画", "チャンネル", "取得"],
+      "clipping": ["切り抜き", "区間", "尺", "文脈", "候補"],
+      "editing": ["字幕", "テロップ", "編集", "画質", "音量", "サムネ画像"],
+      "title": ["タイトル", "見出し", "釣り", "文字数"],
+      "description": ["概要", "説明文", "ハッシュタグ"],
+      "thumbnail": ["サムネ", "thumbnail", "構図", "視認性", "文字入れ"]
+    },
+    "category_keywords": {
+      "policy_violation": ["禁止", "規約", "著作権", "権利", "違反", "誤情報"],
+      "quality_issue": ["質", "不自然", "聞きづらい", "見づらい", "ノイズ", "読めない"],
+      "accuracy_issue": ["誤り", "間違い", "事実", "文脈違い", "ズレ", "誤解"],
+      "engagement_issue": ["弱い", "刺さらない", "地味", "引きがない", "インパクト不足"],
+      "format_issue": ["長すぎ", "短すぎ", "文字数", "フォーマット", "改行", "重複"]
+    }
+  },
+  "retrieval": {
+    "provider": "local_keyword",
+    "default_limit": 5,
+    "vector_db": {
+      "enabled": false,
+      "provider": "none",
+      "collection": "feedback_records"
+    }
+  }
+}

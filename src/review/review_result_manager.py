@@ -25,6 +25,8 @@ class ReviewResultManager:
         selected_clip: dict[str, Any],
         selected_title: dict[str, Any],
         selected_thumbnail: dict[str, Any],
+        selected_clips: list[dict[str, Any]] | None = None,
+        selected_thumbnails_by_clip: list[dict[str, Any]] | None = None,
         comment: str = "",
     ) -> None:
         allowed = {"pending_review", "approved", "rejected", "on_hold"}
@@ -33,6 +35,15 @@ class ReviewResultManager:
         if status == "rejected" and not comment.strip():
             raise ValueError("Comment is required when status is rejected.")
 
+        selected_clip_ids = [
+            str(item.get("clip_id", ""))
+            for item in (selected_clips or [])
+            if str(item.get("clip_id", "")).strip()
+        ]
+        primary_clip_id = str(selected_clip.get("clip_id", "")).strip()
+        if primary_clip_id and primary_clip_id not in selected_clip_ids:
+            selected_clip_ids.insert(0, primary_clip_id)
+
         self.review_dir.mkdir(parents=True, exist_ok=True)
         review_payload = {
             "schema_version": "1.0.0",
@@ -40,6 +51,7 @@ class ReviewResultManager:
             "status": status,
             "comment": comment.strip(),
             "selected_clip_id": selected_clip.get("clip_id", ""),
+            "selected_clip_ids": selected_clip_ids,
             "selected_title_id": selected_title.get("id", ""),
             "selected_thumbnail_id": selected_thumbnail.get("id", ""),
         }
@@ -58,6 +70,7 @@ class ReviewResultManager:
                 "schema_version": "1.0.0",
                 "updated_at": _utc_now_iso(),
                 "selected_thumbnail": selected_thumbnail,
+                "selected_thumbnails_by_clip": selected_thumbnails_by_clip or [],
             },
         )
 

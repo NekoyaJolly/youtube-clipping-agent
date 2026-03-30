@@ -109,9 +109,24 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--editing-rules", default="configs/editing_rules.yaml")
     parser.add_argument("--metadata-rules", default="configs/metadata_rules.yaml")
     parser.add_argument("--thumbnail-rules", default="configs/thumbnail_rules.yaml")
+    parser.add_argument("--output-profile", default="")
     parser.add_argument("--text-model", default="")
     parser.add_argument("--vision-model", default="")
+    parser.add_argument("--fallback-text-models", default="")
+    parser.add_argument("--fallback-vision-models", default="")
     parser.add_argument("--skip-phase5", action="store_true")
+    parser.add_argument(
+        "--min-duration-seconds",
+        type=int,
+        default=-1,
+        help="0以上を指定するとPhase1検索の最小動画長を上書き",
+    )
+    parser.add_argument(
+        "--video-duration",
+        choices=["any", "short", "medium", "long"],
+        default="long",
+        help="Phase1検索の videoDuration。既定は long。",
+    )
     parser.add_argument(
         "--api-key",
         default="",
@@ -167,16 +182,33 @@ def main() -> int:
 
         acquisition_rules_path = PROJECT_ROOT / args.acquisition_rules
         acquisition_rules = _load_json_config(acquisition_rules_path)
+        if args.min_duration_seconds >= 0:
+            constraints = acquisition_rules.setdefault("constraints", {})
+            constraints["min_duration_seconds"] = int(args.min_duration_seconds)
         search_limit = args.limit or int(pipeline_cfg.get("search_limit", 5))
+        effective_search_limit = max(1, int(search_limit))
+        fetch_limit = effective_search_limit
+        min_duration = int(acquisition_rules.get("constraints", {}).get("min_duration_seconds", 0))
+        if args.mode in {"keyword", "channel"} and min_duration > 0:
+            fetch_limit = min(50, max(effective_search_limit, effective_search_limit * 5))
         fetcher = YouTubeFetcher(api_key=api_key)
         if args.mode == "url":
             candidates = fetcher.fetch_by_url(search_input)
         elif args.mode == "keyword":
-            candidates = fetcher.fetch_by_keyword(search_input, search_limit)
+            candidates = fetcher.fetch_by_keyword(
+                search_input,
+                fetch_limit,
+                video_duration=args.video_duration,
+            )
         else:
-            candidates = fetcher.fetch_by_channel(search_input, search_limit)
+            candidates = fetcher.fetch_by_channel(
+                search_input,
+                fetch_limit,
+                video_duration=args.video_duration,
+            )
 
         candidates = apply_exclusion_rules(candidates, acquisition_rules)
+        candidates = candidates[:effective_search_limit]
         candidates_payload = build_output_payload(
             mode=args.mode,
             input_value=input_value,
@@ -321,6 +353,14 @@ def main() -> int:
                 str(PROJECT_ROOT / args.clipping_rules),
                 "--source-video-id",
                 selected_payload["video_id"],
+                "--source-video-path",
+                str(downloaded_path),
+                "--source-title",
+                selected_payload.get("title", ""),
+                "--source-description",
+                selected_payload.get("description", ""),
+                "--output-profile",
+                args.output_profile.strip(),
                 "--output",
                 str(artifacts.clip_candidates_path),
             ],
@@ -375,10 +415,18 @@ def main() -> int:
                 str(artifacts.ai_clip_evaluation_path),
             ]
             text_model = args.text_model.strip() or str(
-                metadata_cfg.get("text_model", "gemini-2.0-flash")
+                metadata_cfg.get("text_model", "gemini-3.1-flash-lite-preview")
+            )
+            fallback_text_models = args.fallback_text_models.strip() or ",".join(
+                metadata_cfg.get(
+                    "fallback_text_models",
+                    ["gemini-3-flash-preview", "gemini-2.5-flash-lite"],
+                )
             )
             if text_model:
                 rank_command.extend(["--text-model", text_model])
+            if fallback_text_models:
+                rank_command.extend(["--fallback-text-models", fallback_text_models])
             _run_step_command(rank_command, state=state, step_name="phase5a")
 
             current_step = "title_generation"
@@ -389,6 +437,8 @@ def main() -> int:
                 str(PROJECT_ROOT / "src" / "metadata" / "title_generator.py"),
                 "--ranked-candidates",
                 str(artifacts.ranked_clip_candidates_path),
+                "--render-log",
+                str(artifacts.render_log_path),
                 "--transcript",
                 str(artifacts.transcript_path),
                 "--selected-video",
@@ -400,6 +450,8 @@ def main() -> int:
             ]
             if text_model:
                 title_command.extend(["--text-model", text_model])
+            if fallback_text_models:
+                title_command.extend(["--fallback-text-models", fallback_text_models])
             _run_step_command(title_command, state=state, step_name="phase5b")
 
             current_step = "thumbnail_generation"
@@ -420,10 +472,18 @@ def main() -> int:
                 str(artifacts.thumbnail_candidates_path),
             ]
             vision_model = args.vision_model.strip() or str(
-                metadata_cfg.get("vision_model", "gemini-2.0-flash")
+                metadata_cfg.get("vision_model", "gemini-3-flash-preview")
+            )
+            fallback_vision_models = args.fallback_vision_models.strip() or ",".join(
+                metadata_cfg.get(
+                    "fallback_vision_models",
+                    ["gemini-3.1-flash-lite-preview", "gemini-2.5-flash-lite"],
+                )
             )
             if vision_model:
                 thumbnail_command.extend(["--vision-model", vision_model])
+            if fallback_vision_models:
+                thumbnail_command.extend(["--fallback-vision-models", fallback_vision_models])
             _run_step_command(thumbnail_command, state=state, step_name="phase5c")
 
         render_log = {}

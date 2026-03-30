@@ -5,8 +5,57 @@
     "max_seconds": 70,
     "min_text_length": 20
   },
+  "long_form": {
+    "min_source_duration_seconds": 600,
+    "target_min_clip_seconds": 60,
+    "target_max_clip_seconds": 120
+  },
+  "output_profile": {
+    "active": "clip",
+    "profiles": {
+      "shorts": {
+        "min_seconds": 45,
+        "max_seconds": 90,
+        "source_ratio": 0.03
+      },
+      "clip": {
+        "min_seconds": 90,
+        "max_seconds": 300,
+        "source_ratio": 0.12
+      },
+      "digest": {
+        "min_seconds": 240,
+        "max_seconds": 900,
+        "source_ratio": 0.25
+      }
+    }
+  },
+  "topic_selection": {
+    "enabled": true,
+    "min_source_duration_seconds": 600,
+    "min_topic_seconds": 50,
+    "max_topic_seconds": 140,
+    "force_split_seconds": 180,
+    "max_candidates_per_chunk": 2,
+    "gap_threshold_seconds": 2.8,
+    "hook_keywords": ["結論", "本質", "ここが重要", "知らないと損", "実は", "ポイント"],
+    "cta_keywords": ["続き", "本編", "詳細", "このあと", "次に", "見てほしい"]
+  },
   "score": {
     "max_silence_ratio": 0.25,
     "emphasis_keywords": ["結論", "要点", "ポイント", "重要", "速報"]
+  },
+  "multimodal": {
+    "enabled": true,
+    "min_source_duration_seconds": 600,
+    "max_candidates_for_ai": 30,
+    "frame_samples_per_candidate": 3,
+    "vision_model": "gemini-3-flash-preview",
+    "fallback_vision_models": [
+      "gemini-3.1-flash-lite-preview",
+      "gemini-2.5-flash-lite"
+    ],
+    "rule_score_weight": 0.4,
+    "ai_score_weight": 0.6
   }
 }

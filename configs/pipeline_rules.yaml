@@ -13,7 +13,20 @@
   },
   "metadata": {
     "enabled": true,
-    "text_model": "gemini-2.0-flash",
-    "vision_model": "gemini-2.0-flash"
+    "text_model": "gemini-3.1-flash-lite-preview",
+    "vision_model": "gemini-3-flash-preview",
+    "fallback_text_models": [
+      "gemini-3-flash-preview",
+      "gemini-2.5-flash-lite"
+    ],
+    "fallback_vision_models": [
+      "gemini-3.1-flash-lite-preview",
+      "gemini-2.5-flash-lite"
+    ]
+  },
+  "feedback": {
+    "enabled": true,
+    "retrieval_provider": "local_keyword",
+    "vector_db_provider": "none"
   }
 }

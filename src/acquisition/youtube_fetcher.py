@@ -117,17 +117,23 @@ class YouTubeFetcher:
             return []
         return [self._normalize_video_item(details[video_id])]
 
-    def fetch_by_keyword(self, keyword: str, max_results: int) -> list[VideoCandidate]:
-        search_result = self._request(
-            "search",
-            {
-                "part": "snippet",
-                "q": keyword,
-                "type": "video",
-                "order": "date",
-                "maxResults": max_results,
-            },
-        )
+    def fetch_by_keyword(
+        self,
+        keyword: str,
+        max_results: int,
+        *,
+        video_duration: str = "any",
+    ) -> list[VideoCandidate]:
+        params: dict[str, Any] = {
+            "part": "snippet",
+            "q": keyword,
+            "type": "video",
+            "order": "date",
+            "maxResults": max_results,
+        }
+        if video_duration in {"short", "medium", "long"}:
+            params["videoDuration"] = video_duration
+        search_result = self._request("search", params)
         video_ids = [
             item.get("id", {}).get("videoId")
             for item in search_result.get("items", [])
@@ -166,18 +172,24 @@ class YouTubeFetcher:
             raise ValueError(f"Could not resolve channel id: {channel_input}")
         return channel_id
 
-    def fetch_by_channel(self, channel_input: str, max_results: int) -> list[VideoCandidate]:
+    def fetch_by_channel(
+        self,
+        channel_input: str,
+        max_results: int,
+        *,
+        video_duration: str = "any",
+    ) -> list[VideoCandidate]:
         channel_id = self._resolve_channel_id(channel_input)
-        search_result = self._request(
-            "search",
-            {
-                "part": "snippet",
-                "channelId": channel_id,
-                "type": "video",
-                "order": "date",
-                "maxResults": max_results,
-            },
-        )
+        params: dict[str, Any] = {
+            "part": "snippet",
+            "channelId": channel_id,
+            "type": "video",
+            "order": "date",
+            "maxResults": max_results,
+        }
+        if video_duration in {"short", "medium", "long"}:
+            params["videoDuration"] = video_duration
+        search_result = self._request("search", params)
         video_ids = [
             item.get("id", {}).get("videoId")
             for item in search_result.get("items", [])

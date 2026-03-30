@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -60,11 +61,21 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--rules", default="configs/thumbnail_rules.yaml")
     parser.add_argument("--output", required=True)
     parser.add_argument("--api-key", default="")
-    parser.add_argument("--vision-model", default="gemini-2.0-flash")
+    parser.add_argument("--vision-model", default="gemini-3-flash-preview")
+    parser.add_argument(
+        "--fallback-vision-models",
+        default="gemini-3.1-flash-lite-preview,gemini-2.5-flash-lite",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
+    started_at = time.perf_counter()
+
+    def log_progress(message: str) -> None:
+        elapsed = time.perf_counter() - started_at
+        print(f"[Phase5C][+{elapsed:.1f}s] {message}", flush=True)
+
     args = parse_args()
     project_root = Path(__file__).resolve().parents[2]
     _load_dotenv(project_root / ".env")
@@ -91,6 +102,9 @@ def main() -> int:
     if not isinstance(rendered_items, list) or not rendered_items:
         print("No rendered items found for thumbnail generation.")
         return 1
+    log_progress(
+        f"入力読込: ranked_candidates={len(ranked_candidates)} rendered_items={len(rendered_items)}"
+    )
 
     def collect_frames(require_top_clip: bool) -> tuple[list[dict[str, Any]], list[str]]:
         collected_items: list[dict[str, Any]] = []
@@ -119,20 +133,34 @@ def main() -> int:
     if not frame_items:
         print("No valid thumbnail frames found.")
         return 1
+    log_progress(f"評価対象フレーム収集完了: frames={len(frame_items)}")
 
     title_candidates = title_payload.get("candidates", [])
     title_context = [
         {"id": item.get("id", ""), "title": item.get("title", "")}
-        for item in title_candidates[:5]
-        if isinstance(item, dict)
-    ]
+        for item in title_candidates
+        if isinstance(item, dict) and str(item.get("clip_id", "")) == top_clip_id
+    ][:5]
+    if not title_context:
+        title_context = [
+            {"id": item.get("id", ""), "title": item.get("title", "")}
+            for item in title_candidates[:5]
+            if isinstance(item, dict)
+        ]
     clip_title = title_context[0]["title"] if title_context else ""
 
     api_key = args.api_key.strip() or os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         print("GEMINI_API_KEY is required for Phase5C.")
         return 1
-    client = GeminiVisionModelClient(api_key=api_key, model=args.vision_model)
+    fallback_vision_models = [
+        item.strip() for item in args.fallback_vision_models.split(",") if item.strip()
+    ]
+    client = GeminiVisionModelClient(
+        api_key=api_key,
+        model=args.vision_model,
+        fallback_models=fallback_vision_models,
+    )
     user_prompt = build_thumbnail_prompt(
         clip_title=clip_title,
         title_candidates=title_context,
@@ -140,6 +168,7 @@ def main() -> int:
         min_count=min_candidates,
     )
     try:
+        log_progress("サムネ候補AI生成を開始")
         ai_payload = client.generate_json(
             system_prompt=THUMBNAIL_SYSTEM_PROMPT,
             user_prompt=user_prompt,
@@ -147,6 +176,7 @@ def main() -> int:
             temperature=temperature,
             max_retries=max_retries,
         )
+        log_progress("サムネ候補AI生成が完了")
     except Exception as exc:  # noqa: BLE001
         _write_json(
             Path(args.output),
@@ -189,6 +219,7 @@ def main() -> int:
         )
 
     normalized.sort(key=lambda x: float(x.get("visual_score", 0.0)), reverse=True)
+    log_progress(f"正規化完了: candidates={len(normalized)}")
     payload = {
         "schema_version": "1.0.0",
         "generated_at": _utc_now_iso(),
@@ -198,6 +229,7 @@ def main() -> int:
         "candidates": normalized,
     }
     _write_json(Path(args.output), payload)
+    log_progress("出力ファイル保存完了")
     print(f"Phase5C completed. candidates={len(normalized)}")
     return 0 if normalized else 1
 

@@ -46,13 +46,25 @@ class VisionModelClient(Protocol):
 class _GeminiConfig:
     api_key: str
     model: str
+    fallback_models: list[str]
 
 
 class _GeminiBaseClient:
-    def __init__(self, *, api_key: str, model: str) -> None:
+    def __init__(
+        self,
+        *,
+        api_key: str,
+        model: str,
+        fallback_models: list[str] | None = None,
+    ) -> None:
         if not api_key.strip():
             raise ModelClientError("Missing GEMINI_API_KEY.")
-        self.config = _GeminiConfig(api_key=api_key.strip(), model=model.strip())
+        user_fallbacks = [item.strip() for item in (fallback_models or []) if item.strip()]
+        self.config = _GeminiConfig(
+            api_key=api_key.strip(),
+            model=model.strip(),
+            fallback_models=user_fallbacks,
+        )
 
     def _call_api(
         self,
@@ -135,12 +147,13 @@ class _GeminiBaseClient:
         max_retries: int,
         timeout_sec: int,
     ) -> dict[str, Any]:
-        model_candidates = [
-            self.config.model,
-            "gemini-2.5-flash",
+        default_fallbacks = [
+            "gemini-3.1-flash-lite-preview",
+            "gemini-3-flash-preview",
             "gemini-2.5-flash-lite",
-            "gemini-1.5-flash-latest",
+            "gemini-2.5-flash",
         ]
+        model_candidates = [self.config.model] + self.config.fallback_models + default_fallbacks
         deduped_models: list[str] = []
         for model_name in model_candidates:
             if model_name and model_name not in deduped_models:

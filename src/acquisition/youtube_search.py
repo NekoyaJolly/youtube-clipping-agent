@@ -68,6 +68,18 @@ def parse_args() -> argparse.Namespace:
         default=os.getenv("YOUTUBE_API_KEY", ""),
         help="YouTube APIキー（未指定時は YOUTUBE_API_KEY 環境変数を参照）",
     )
+    parser.add_argument(
+        "--min-duration-seconds",
+        type=int,
+        default=-1,
+        help="0以上を指定すると constraints.min_duration_seconds を上書き",
+    )
+    parser.add_argument(
+        "--video-duration",
+        choices=["any", "short", "medium", "long"],
+        default="long",
+        help="YouTube search.list の videoDuration。既定は long。",
+    )
     return parser.parse_args()
 
 
@@ -77,6 +89,9 @@ def main() -> int:
     rules_path = Path(args.rules)
     output_path = Path(args.output)
     rules = _load_rules(rules_path)
+    if args.min_duration_seconds >= 0:
+        constraints = rules.setdefault("constraints", {})
+        constraints["min_duration_seconds"] = int(args.min_duration_seconds)
 
     if not args.api_key:
         error_payload = {
@@ -91,14 +106,28 @@ def main() -> int:
         return 1
 
     fetcher = YouTubeFetcher(api_key=args.api_key)
+    requested_limit = max(1, int(args.limit))
+    fetch_limit = requested_limit
+    min_duration = int(rules.get("constraints", {}).get("min_duration_seconds", 0))
+    if args.mode in {"keyword", "channel"} and min_duration > 0:
+        fetch_limit = min(50, max(requested_limit, requested_limit * 5))
     if args.mode == "url":
         candidates = fetcher.fetch_by_url(args.input)
     elif args.mode == "keyword":
-        candidates = fetcher.fetch_by_keyword(args.input, args.limit)
+        candidates = fetcher.fetch_by_keyword(
+            args.input,
+            fetch_limit,
+            video_duration=args.video_duration,
+        )
     else:
-        candidates = fetcher.fetch_by_channel(args.input, args.limit)
+        candidates = fetcher.fetch_by_channel(
+            args.input,
+            fetch_limit,
+            video_duration=args.video_duration,
+        )
 
     candidates = apply_exclusion_rules(candidates, rules)
+    candidates = candidates[:requested_limit]
     payload = build_output_payload(
         mode=args.mode,
         input_value=args.input,

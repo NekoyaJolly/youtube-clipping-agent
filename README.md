@@ -13,6 +13,7 @@ YouTube切り抜き動画自動制作システムの実装プロジェクトで�
 - Phase 5B: タイトル候補生成 + ルール検証（CLI実装）
 - Phase 5C: サムネ候補生成（CLI実装）
 - Phase 6: GUIレビュー結果保存（JSON）
+- Phase 7: 差し戻し理由の構造化 + 学習データ化（CLI実装）
 
 ## ディレクトリ構成
 - `docs/`: 要件定義・運用フロー文書
@@ -211,3 +212,26 @@ YouTube切り抜き動画自動制作システムの実装プロジェクトで�
   - `pipeline.log` の各 Phase の標準出力・標準エラー
   - `selected_video.json` の `source_url` と `local_video_path`
   - 統合CLIは `yt-dlp` で字幕取得できる場合、それを優先して `transcript.json` を生成します。
+
+## Phase 7 実行方法（CLI）
+- 実装ファイル
+  - `src/feedback/normalizer.py`
+  - `src/feedback/classifier.py`
+  - `src/feedback/retriever.py`
+  - `src/feedback/run_feedback_pipeline.py`
+  - `src/feedback/retrieve_feedback_context.py`
+  - `configs/feedback_rules.yaml`
+
+- 実行例（レビュー結果を学習データ化）
+  - `python src/feedback/run_feedback_pipeline.py --jobs-root outputs/jobs --rules configs/feedback_rules.yaml`
+
+- 主な出力
+  - `outputs/feedback/feedback_dataset.json`
+  - `outputs/feedback/feedback_index.json`
+
+- 実行例（生成APIに渡す参考文脈を取得）
+  - `python src/feedback/retrieve_feedback_context.py --query "タイトルが弱い" --stage title`
+
+- 設計メモ
+  - 現在は `local_keyword` retriever を利用（軽量RAG）。
+  - 将来は `retriever.py` の `VectorDbFeedbackRetriever` を実装して差し替え可能な構造。
